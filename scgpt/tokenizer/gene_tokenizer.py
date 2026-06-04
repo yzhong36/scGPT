@@ -143,12 +143,20 @@ class GeneVocab(Vocab):
         Args:
             token2idx (Dict[str, int]): Dictionary mapping tokens to indices.
         """
-        # initiate an empty vocabulary first
-        _vocab = cls([], default_token=None)
+        ordered_items = sorted(token2idx.items(), key=lambda x: x[1])
 
-        # add the tokens to the vocabulary, GeneVocab requires consecutive indices
-        for t, i in sorted(token2idx.items(), key=lambda x: x[1]):
-            _vocab.insert_token(t, i)
+        # GeneVocab requires consecutive indices. Build from the ordered token
+        # list in one pass so the BuiltinVocab fallback avoids the quadratic
+        # insert_token() path.
+        for expected_idx, (_, idx) in enumerate(ordered_items):
+            if idx != expected_idx:
+                raise ValueError(
+                    f"GeneVocab indices must be consecutive from 0; "
+                    f"expected {expected_idx}, got {idx}."
+                )
+
+        _vocab = cls([], default_token=None)
+        _vocab._init_from_tokens([token for token, _ in ordered_items])
 
         if default_token is not None and default_token in _vocab:
             _vocab.set_default_token(default_token)
