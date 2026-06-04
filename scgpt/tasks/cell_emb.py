@@ -117,7 +117,8 @@ def get_batch_cell_embeddings(
         cell_embeddings = np.zeros(
             (len(dataset), model_configs["embsize"]), dtype=np.float32
         )
-        with torch.no_grad(), torch.cuda.amp.autocast(enabled=True):
+        autocast_enabled = device.type == "cuda"
+        with torch.no_grad(), torch.amp.autocast("cuda", enabled=autocast_enabled):
             count = 0
             for data_dict in tqdm(data_loader, desc="Embedding cells"):
                 input_gene_ids = data_dict["gene"].to(device)
