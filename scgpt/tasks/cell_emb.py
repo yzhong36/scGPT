@@ -6,6 +6,7 @@ from typing import Optional, Union
 import numpy as np
 import scanpy as sc
 import torch
+from scipy import sparse
 from anndata import AnnData
 from torch.utils.data import DataLoader, SequentialSampler
 from tqdm import tqdm
@@ -49,9 +50,8 @@ def get_batch_cell_embeddings(
     """
 
     count_matrix = adata.X
-    count_matrix = (
-        count_matrix if isinstance(count_matrix, np.ndarray) else count_matrix.toarray()
-    )
+    if sparse.issparse(count_matrix):
+        count_matrix = count_matrix.tocsr()
 
     # gene vocabulary ids
     if gene_ids is None:
@@ -68,12 +68,16 @@ def get_batch_cell_embeddings(
             self.batch_ids = batch_ids
 
         def __len__(self):
-            return len(self.count_matrix)
+            return self.count_matrix.shape[0]
 
         def __getitem__(self, idx):
             row = self.count_matrix[idx]
-            nonzero_idx = np.nonzero(row)[0]
-            values = row[nonzero_idx]
+            if sparse.issparse(row):
+                nonzero_idx = row.indices
+                values = row.data
+            else:
+                nonzero_idx = np.nonzero(row)[0]
+                values = row[nonzero_idx]
             genes = self.gene_ids[nonzero_idx]
             # append <cls> token at the beginning
             genes = np.insert(genes, 0, vocab["<cls>"])
